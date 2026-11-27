@@ -1,0 +1,13 @@
+# ignore everything 
+*
+
+# but let Git descend into every directory
+!*/
+
+# Specifically ignore Github folder
+Github/
+
+# re-include the files to track
+!*.[ch]
+!.gitignore
+!README.md
