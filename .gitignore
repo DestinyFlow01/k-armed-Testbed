@@ -1,13 +1,13 @@
-# ignore everything 
+# Ignore all files and folders
 *
 
-# but let Git descend into every directory
+# Let git descend into every directories
 !*/
 
-# Specifically ignore Github folder
+# Ignore only Github folder
 Github/
 
-# re-include the files to track
+# Allow only .c and .h files
 !*.[ch]
 !.gitignore
 !README.md
