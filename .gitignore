@@ -4,10 +4,12 @@
 # Let git descend into every directories
 !*/
 
-# Ignore only Github folder
-Github/
-
 # Allow only .c and .h files
 !*.[ch]
 !.gitignore
 !README.md
+!visualization.ipynb
+
+# Ignore only Github folder and test C file
+Github/
+test.c
