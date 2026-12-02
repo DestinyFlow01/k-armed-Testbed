@@ -22,22 +22,30 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 
 	if(num_greedy > 0) {
 		bandits.greedy = malloc(sizeof(struct GreedyBandit) * num_greedy); 
-		MallocCheck(bandits.greedy);
+		#ifdef DEBUG
+			MallocCheck(bandits.greedy);
+		#endif
 	} else bandits.greedy = NULL;
 	
 	if(num_epsgreedy > 0) {
 		bandits.e_greedy = malloc(sizeof(struct EpsilonGreedyBandit) * num_epsgreedy);
-		MallocCheck(bandits.e_greedy);
+		#ifdef DEBUG
+			MallocCheck(bandits.e_greedy);
+		#endif
 	} else bandits.e_greedy = NULL;
 	
 	if(num_nonstationary > 0) {
 		bandits.nonstationary = malloc(sizeof(struct NonStationaryBandit) * num_nonstationary);
-		MallocCheck(bandits.nonstationary);
+		#ifdef DEBUG
+			MallocCheck(bandits.nonstationary);
+		#endif
 	} else bandits.nonstationary = NULL;
 
 	if(num_optimistic > 0) {
 		bandits.optimistic = malloc(sizeof(struct OptimisticBandit) * num_optimistic);
-		MallocCheck(bandits.optimistic);
+		#ifdef DEBUG
+			MallocCheck(bandits.optimistic);
+		#endif
 	} else bandits.optimistic = NULL;
 
 	
@@ -49,9 +57,13 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 		// Constructing the element for BanditInfo :
 		snprintf(info.method_name, MAX_METHODNAME + 1, "greedy_%d", i+1);
 		double* num_action = malloc(sizeof(*(info.num_action)) * total_num_action);
-		MallocCheck(num_action);
+		#ifdef DEBUG
+			MallocCheck(num_action);
+		#endif
 		double* value = malloc(sizeof(*(info.value)) * total_num_action);
-		MallocCheck(value);
+		#ifdef DEBUG
+			MallocCheck(value);
+		#endif
 		snprintf(info.file_name, MAX_FILENAME + 1, "%s_greedy_%d.csv", C_filename, i+1);
 		
 		info.total_reward = 0; 
@@ -70,9 +82,13 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 		// Constructing the element for BanditInfo :
 		snprintf(info.method_name, MAX_METHODNAME + 1, "egreedy_%lg_%d", config.param_egreedy[i].epsilon * 100, i+1);
 		double* num_action = malloc(sizeof(*(info.num_action)) * total_num_action);
-		MallocCheck(num_action);
+		#ifdef DEBUG
+			MallocCheck(num_action);
+		#endif
 		double* value = malloc(sizeof(*(info.value)) * total_num_action);
-		MallocCheck(value);
+		#ifdef DEBUG
+			MallocCheck(value);
+		#endif
 		snprintf(info.file_name, MAX_FILENAME + 1, "%s_egreedy_%lg_%d.csv", C_filename, config.param_egreedy[i].epsilon * 100, i+1);
 
 		info.total_reward = 0; 
@@ -92,9 +108,13 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 		// Constructing the element for BanditInfo :
 		snprintf(info.method_name, MAX_METHODNAME + 1, "NS_e%lg_a%lg_%d",config. param_NS[i].epsilon * 100, config.param_NS[i].StepSize, i+1);
 		double* num_action = malloc(sizeof(*(info.num_action)) * total_num_action);
-		MallocCheck(num_action);
+		#ifdef DEBUG
+			MallocCheck(num_action);
+		#endif
 		double* value = malloc(sizeof(*(info.value)) * total_num_action);
-		MallocCheck(value);
+		#ifdef DEBUG
+			MallocCheck(value);
+		#endif
 		snprintf(info.file_name, MAX_FILENAME + 1, "%s_NS_e%lg_a%lg_%d.csv", C_filename, config.param_NS[i].epsilon * 100, config.param_NS[i].StepSize, i+1);
 
 		info.total_reward = 0; 
@@ -114,8 +134,13 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 		// Constructing the element for BanditInfo :
 		snprintf(info.method_name, MAX_METHODNAME + 1, "Opt_IV_%lg_%d", config.param_optimistic[i].InitialValue, i+1);
 		double* num_action = malloc(sizeof(*(info.num_action)) * total_num_action);
-		MallocCheck(num_action);
-		double* value = malloc(sizeof(*(info.value)) * total_num_action); MallocCheck(value);
+		#ifdef DEBUG
+			MallocCheck(num_action);
+		#endif
+		double* value = malloc(sizeof(*(info.value)) * total_num_action);
+		#ifdef DEBUG
+			MallocCheck(value);
+		#endif
 		for(int i = 0; i<total_num_action; i++) value[i] = config.param_optimistic[i].InitialValue;
 		snprintf(info.file_name, MAX_FILENAME + 1, "%s_Opt_IV_%lg_%d.csv", C_filename, config.param_optimistic[i].InitialValue, i+1);
 
@@ -135,23 +160,37 @@ struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
 
 void AllocateGlobal(int num_model) {
 	summary_avg_reward = malloc(sizeof(*summary_avg_reward) * total_time_step);
-	MallocCheck(summary_avg_reward);
+	#ifdef DEBUG
+		MallocCheck(summary_avg_reward);
+	#endif
 	summary_cum_reward = malloc(sizeof(*summary_cum_reward) * total_time_step);
-	MallocCheck(summary_cum_reward);
+	#ifdef DEBUG
+		MallocCheck(summary_cum_reward);
+	#endif
 	summary_optimal_action = malloc(sizeof(*summary_optimal_action) * total_time_step);
-	MallocCheck(summary_optimal_action);
+	#ifdef DEBUG
+		MallocCheck(summary_optimal_action);
+	#endif
 
 	for(int i = 0; i<total_time_step; i++) {
 		summary_avg_reward[i] = calloc(num_model, sizeof(*summary_avg_reward[i]));
-		MallocCheck(summary_avg_reward[i]);
+		#ifdef DEBUG
+			MallocCheck(summary_avg_reward[i]);
+		#endif
 		summary_cum_reward[i] = calloc(num_model, sizeof(*summary_cum_reward[i]));
-		MallocCheck(summary_cum_reward[i]);
+		#ifdef DEBUG
+			MallocCheck(summary_cum_reward[i]);
+		#endif
 		summary_optimal_action[i] = calloc(num_model, sizeof(*summary_optimal_action[i]));
-		MallocCheck(summary_optimal_action[i]);
+		#ifdef DEBUG
+			MallocCheck(summary_optimal_action[i]);
+		#endif
 	}
 
 	actual_Value = malloc(sizeof(*actual_Value) * total_num_action);
-	MallocCheck(actual_Value);
+	#ifdef DEBUG
+		MallocCheck(actual_Value);
+	#endif
 }
 
 void Print_Greedy(struct GreedyBandit *greedy, int num) {
@@ -234,18 +273,6 @@ double Reward(int action_index, double* mean) {
 }
 
 //Common error checking : 
-void SizeCheck(int size) {
-	if(size < 0) {
-		fprintf(stderr, "Value array size can't be negative. Terminating...\n");
-		exit(EXIT_FAILURE);
-	}
-
-	if(size > total_num_action) {
-		fprintf(stderr, "Value array size can't be larger than the total number of action. Terminating...\n"); 
-		exit(EXIT_FAILURE);
-	}
-}
-
 void ActionIndexCheck(int action_index) {
 	if(action_index < 0 || action_index >= total_num_action) {
 		fprintf(stderr, "Action index must be between 0 and %d-1. Terminating...\n", total_num_action);
@@ -261,26 +288,26 @@ void MallocCheck(void* var) {
 }
 
 //Action selection
-int ActionSelection_EpsilonGreedy(double* value, int size, double epsilon) {
-	if(epsilon < 0 || epsilon > 1) {
-		fprintf(stderr, "Epsilon (The probability for exploring) must be between 0 and 1. Terminating...\n");
-		exit(EXIT_FAILURE);
-	}
-
-	SizeCheck(size);
+int ActionSelection_EpsilonGreedy(double* value, double epsilon) {
+	#ifdef DEBUG
+		if(epsilon < 0 || epsilon > 1) {
+			fprintf(stderr, "Epsilon (The probability for exploring) must be between 0 and 1. Terminating...\n");
+			exit(EXIT_FAILURE);
+		}
+	#endif
 
 	//Taking a random number : 
 	double prob = rand() / ((double) RAND_MAX + 1);
 
 	//Exploration : 
-	if(prob < epsilon) return rand() % size; //Taking random action selection
+	if(prob < epsilon) return rand() % total_num_action; //Taking random action selection
 	
 	//Exploitation
-	int index_highest_val[size]; memset(index_highest_val, 0, size * sizeof(index_highest_val[0]));
+	int index_highest_val[total_num_action]; memset(index_highest_val, 0, total_num_action * sizeof(index_highest_val[0]));
 	double max_val = value[0];
 	int index = 0;
 	index_highest_val[index++] = 0;
-	for(int i = 1; i < size; i++) {
+	for(int i = 1; i < total_num_action; i++) {
 		if(max_val < value[i]) {
 			max_val = value[i];
 			index = 0; 
@@ -297,9 +324,10 @@ int ActionSelection_EpsilonGreedy(double* value, int size, double epsilon) {
 }
 
 //Updating value function : 
-void UpdateValueFunction_NonStationary(struct BanditInfo_General* bandit, int size, int action_index, double next_reward, double step_size) {
-	SizeCheck(size);
-	ActionIndexCheck(action_index);
+void UpdateValueFunction_NonStationary(struct BanditInfo_General* bandit, int action_index, double next_reward, double step_size) {
+	#ifdef DEBUG
+		ActionIndexCheck(action_index);
+	#endif
 
 	bandit->num_action[action_index]++;
 	bandit->total_reward += next_reward;
@@ -313,11 +341,13 @@ void SaveHistory(char* filename, int method_idx) {
 	printf("Saving into %s with method_idx %d\n", filename, method_idx);
 
 	FILE* fp = fopen(filename, "w");
-	if(fp == NULL) {
-		fprintf(stderr, "Filename `%s` can't be opened. Terminating...\n", filename);
-		exit(EXIT_FAILURE);
-	}
-
+	#ifdef DEBUG
+		if(fp == NULL) {
+			fprintf(stderr, "Filename `%s` can't be opened. Terminating...\n", filename);
+			exit(EXIT_FAILURE);
+		}
+	#endif
+	
 	//Summary : 
 	//				Model 1		Model 2
 	//Time index

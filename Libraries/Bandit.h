@@ -41,32 +41,32 @@
 	//Greedy bandit
 	struct GreedyBandit {
 		struct BanditInfo_General info;
-		int (*Action) (double*, int, double);
-		void (*Value) (struct BanditInfo_General*, int, int, double, double);
+		int (*Action) (double*, double);
+		void (*Value) (struct BanditInfo_General*, int, double, double);
 	};
 
 	//epsilon-greedy bandit
 	struct EpsilonGreedyBandit {
 		struct BanditInfo_General info;
 		struct ParameterEpsilonGreedy parameter;
-		int (*Action) (double*, int, double);
-		void (*Value) (struct BanditInfo_General*, int, int, double, double);
+		int (*Action) (double*, double);
+		void (*Value) (struct BanditInfo_General*, int, double, double);
 	};
 
 	//Nonstationary bandit with constant step size
 	struct NonStationaryBandit {
 		struct BanditInfo_General info;
 		struct ParameterNonstationary parameter;
-		int (*Action) (double*, int, double);
-		void (*Value) (struct BanditInfo_General*, int, int, double, double);
+		int (*Action) (double*, double);
+		void (*Value) (struct BanditInfo_General*, int, double, double);
 	};
 
 	//Optimistic bandit with high Initial Value
 	struct OptimisticBandit {
 		struct BanditInfo_General info;
 		struct ParameterOptimistic parameter;
-		int (*Action) (double*, int, double);
-		void (*Value) (struct BanditInfo_General*, int, int, double, double);
+		int (*Action) (double*, double);
+		void (*Value) (struct BanditInfo_General*, int, double, double);
 	};
 
 

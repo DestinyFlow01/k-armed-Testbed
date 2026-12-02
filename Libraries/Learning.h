@@ -26,15 +26,14 @@
 	double Reward(int, double*);
 	
 	//Checks : 
-	void SizeCheck(int);
 	void ActionIndexCheck(int);
 	void MallocCheck(void*);
 
 	//Action selection : greedy and e-greedy
-	int ActionSelection_EpsilonGreedy(double*, int, double);
+	int ActionSelection_EpsilonGreedy(double*, double);
 
 	//Updating value function : 
-	void UpdateValueFunction_NonStationary(struct BanditInfo_General*, int, int, double, double);
+	void UpdateValueFunction_NonStationary(struct BanditInfo_General*, int, double, double);
 
 	//Outputting file : 
 	//Time, average reward, cumulative reward, optimal action
