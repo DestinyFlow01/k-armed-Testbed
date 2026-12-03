@@ -8,14 +8,6 @@
 	#define MAX_METHODNAME 50
 
 	// General struct construction
-	/* 
-		The naming standard for method name is as follows : 
-		- If the agent is "greedy", the naming convention should be "greedy_{number}"
-		- If the agent is "nongreedy", the naming convention should be "egreedy_{epsilon * 100}_{number}"
-		- If the agent is "nonstationary", the naming convention should be "NS_e{epsilon * 100}_a{stepsize}_{number}"
-		- If the agent is "optimistic", the naming convention should be "Opt_IV_{Initial Value}_{number}"
-
-	*/
 	struct BanditInfo_General {
 		char method_name[MAX_METHODNAME+1];	//Method name : greedy, e-greedy, OptimisticIV, ...
 		double total_reward;				//Total reward that have been accepted by the bandit
@@ -25,70 +17,29 @@
 	};
 
 	//Parameter struct for each type : 
-	struct ParameterEpsilonGreedy {
-		double epsilon;
-	};
-
-	struct ParameterNonstationary {
-		double epsilon;
+	struct GeneralParameterBandit{
+		double Epsilon; 
 		double StepSize;
-	};
-
-	struct ParameterOptimistic {
 		double InitialValue;
 	};
 
-	//Greedy bandit
-	struct GreedyBandit {
+	//General purpose bandit : 
+	struct GeneralBandit{
 		struct BanditInfo_General info;
-		int (*Action) (double*, double);
-		void (*Value) (struct BanditInfo_General*, int, double, double);
-	};
-
-	//epsilon-greedy bandit
-	struct EpsilonGreedyBandit {
-		struct BanditInfo_General info;
-		struct ParameterEpsilonGreedy parameter;
-		int (*Action) (double*, double);
-		void (*Value) (struct BanditInfo_General*, int, double, double);
-	};
-
-	//Nonstationary bandit with constant step size
-	struct NonStationaryBandit {
-		struct BanditInfo_General info;
-		struct ParameterNonstationary parameter;
-		int (*Action) (double*, double);
-		void (*Value) (struct BanditInfo_General*, int, double, double);
-	};
-
-	//Optimistic bandit with high Initial Value
-	struct OptimisticBandit {
-		struct BanditInfo_General info;
-		struct ParameterOptimistic parameter;
+		struct GeneralParameterBandit parameter;
 		int (*Action) (double*, double);
 		void (*Value) (struct BanditInfo_General*, int, double, double);
 	};
 
 
 	//Configuration struct : 
-	struct Configuration {
-		int num_greedy; 
-		int num_egreedy; struct ParameterEpsilonGreedy *param_egreedy;
-		int num_NS; struct ParameterNonstationary *param_NS;
-		int num_optimistic; struct ParameterOptimistic *param_optimistic;
-	};
-
-	//Bandits struct : 
-	struct Bandits {
-		struct GreedyBandit *greedy;
-		struct EpsilonGreedyBandit *e_greedy;
-		struct NonStationaryBandit *nonstationary;
-		struct OptimisticBandit *optimistic;
+	struct ConfigurationNew{
+		int num_model;
+		struct GeneralParameterBandit* parameters;
 	};
 	
 
 	// Global variables (defined in implementation)
-	extern int cur_time; 
 	extern double** summary_avg_reward;
 	extern double** summary_cum_reward;
 	extern double** summary_optimal_action;

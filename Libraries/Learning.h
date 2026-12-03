@@ -2,20 +2,14 @@
 
 #ifndef LEARNING_H
 	#define LEARNING_H
-	#include<stdbool.h>
 
-	//Generate a number of agents given their amounts
-	struct Bandits GenerateBandits(struct Configuration, char*);
+	struct GeneralBandit* GenerateGeneralBandit(struct ConfigurationNew*, char*);
 
 	//Allocating global variables
 	void AllocateGlobal(int);
 
 	//For debugging purpose : 
-	void Print_Greedy(struct GreedyBandit*, int);
-	void Print_EpsilonGreedy(struct EpsilonGreedyBandit*, int);
-	void Print_Nonstationary(struct NonStationaryBandit*, int);
-	void Print_Optimistic(struct OptimisticBandit*, int);
-	void Print_Bandits(struct Bandits*, struct Configuration*);
+	void Print_GeneralBandits(struct GeneralBandit*);
 
 	//Generate actual value : 
 	void GenerateActualValue();
@@ -41,6 +35,6 @@
 
 	//Free unused memories : 
 	void DestroyInfo(struct BanditInfo_General*);
-	void DestroyBandit(struct Bandits*);
+	void DestroyGeneralBandit(struct GeneralBandit*);
 	void DestroyGlobal();
 #endif

@@ -12,9 +12,5 @@
 
 	//Output run : 
 	extern const int output_run; //Time interval for every output
-	extern const int num_greedy; 
-	extern const int num_egreedy; 
-	extern const int num_NS; 
-	extern const int num_optimistic; 
 	extern const int num_model;
 #endif

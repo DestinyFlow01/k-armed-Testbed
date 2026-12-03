@@ -41,53 +41,39 @@ static struct BanditInfo_General CreateInfo(const char* C_filename, int total_nu
 	return info;
 }
 
-//The available options for now are greedy, e-greedy, Nonstationary and Optimistic IV
-struct Bandits GenerateBandits(struct Configuration config, char* C_filename) {
-	struct Bandits bandits;
-	ALLOCATE_AGENT(num_greedy, bandits.greedy, struct GreedyBandit);
-	ALLOCATE_AGENT(num_egreedy, bandits.e_greedy, struct EpsilonGreedyBandit);
-	ALLOCATE_AGENT(num_NS, bandits.nonstationary, struct NonStationaryBandit);
-	ALLOCATE_AGENT(num_optimistic, bandits.optimistic, struct OptimisticBandit);
+struct GeneralBandit* GenerateGeneralBandit(struct ConfigurationNew* config, char* C_filename) {
+	struct GeneralBandit* bandit = malloc(sizeof(struct GeneralBandit) * num_model);
+	#ifdef DEBUG
+		MallocCheck(bandit);
+	#endif
 
-	//Greedy :
-	for(int i = 0; i<num_greedy; i++) {
-		bandits.greedy[i] = (struct GreedyBandit) {
-			.info = CreateInfo(C_filename, total_num_action, 0.0, "greedy_%d", i+1), 
-			.Action = ActionSelection_EpsilonGreedy, 
-			.Value = UpdateValueFunction_NonStationary
+	for(int i = 0; i<num_model; i++) {
+		struct GeneralParameterBandit parameter = config->parameters[i];
+		struct BanditInfo_General info;
+		
+		if(parameter.StepSize != -1 && parameter.InitialValue != 0) {
+			info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_a_%lg_IV_%lg", 
+					i+1, parameter.Epsilon, parameter.StepSize, parameter.InitialValue);
+		}
+		else if (parameter.StepSize != -1 && parameter.InitialValue == 0) {
+			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_a_%lg", 
+					i+1, parameter.Epsilon, parameter.StepSize);
+		}
+		else if (parameter.StepSize == -1 && parameter.InitialValue == 0) {
+			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg", 
+					i+1, parameter.Epsilon);
+		}
+		else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_a_%lg", 
+					i+1, parameter.Epsilon, parameter.StepSize);
+
+		bandit[i] = (struct GeneralBandit) {
+			.info = info, 
+			.Action = ActionSelection_EpsilonGreedy,
+			.Value = UpdateValueFunction_NonStationary,
+			.parameter = parameter
 		};
 	}
-
-	//Epsilon greedy : 
-	for(int i = 0; i<num_egreedy; i++) {
-		bandits.e_greedy[i] = (struct EpsilonGreedyBandit) {
-			.info = CreateInfo(C_filename, total_num_action, 0.0, "egreedy_%lg_%d", config.param_egreedy[i].epsilon * 100, i+1),
-			.parameter = config.param_egreedy[i], 
-			.Action = ActionSelection_EpsilonGreedy, 
-			.Value = UpdateValueFunction_NonStationary
-		};
-	}
-
-	//Nonstationary : 
-	for(int i = 0; i<num_NS; i++) {
-		bandits.nonstationary[i] = (struct NonStationaryBandit) {
-			.info = CreateInfo(C_filename, total_num_action, 0.0, "NS_e%lg_a%lg_%d",config. param_NS[i].epsilon * 100, config.param_NS[i].StepSize, i+1), 
-			.parameter = config.param_NS[i],
-			.Action = ActionSelection_EpsilonGreedy, 
-			.Value = UpdateValueFunction_NonStationary
-		};
-	}
-
-	//Optimistic
-	for(int i = 0; i<num_optimistic; i++) {
-		bandits.optimistic[i] = (struct OptimisticBandit) {
-			.info = CreateInfo(C_filename, total_num_action, config.param_optimistic[i].InitialValue, "Opt_IV_%lg_%d", config.param_optimistic[i].InitialValue, i+1), 
-			.parameter = config.param_optimistic[i],
-			.Action = ActionSelection_EpsilonGreedy, 
-			.Value = UpdateValueFunction_NonStationary
-		};
-	}
-	return bandits;
+	return bandit;
 }
 
 #ifdef DEBUG
@@ -108,6 +94,9 @@ void AllocateGlobal(int num_model) {
 		MALLOC_ELEMENT_GLOBAL(summary_cum_reward[i]);
 		MALLOC_ELEMENT_GLOBAL(summary_optimal_action[i]);
 	}
+	// memset(summary_avg_reward, 0, total_time_step*num_model);
+	// memset(summary_cum_reward, 0, total_time_step*num_model);
+	// memset(summary_optimal_action, 0, total_time_step*num_model);
 
 	actual_Value = malloc(sizeof(*actual_Value) * total_num_action);
 	#ifdef DEBUG
@@ -115,49 +104,21 @@ void AllocateGlobal(int num_model) {
 	#endif
 }
 
-inline void Print_Greedy(struct GreedyBandit *greedy, int num) {
-	for(int i = 0; i<num; i++) {
-		printf("Greedy %d : \n", i+1);
-		printf("Method name : %s\n", greedy[i].info.method_name);
-		printf("File name : %s\n\n", greedy[i].info.file_name);
+//The new one : 
+void Print_GeneralBandits(struct GeneralBandit* bandit) {
+	printf("Default : \n\t- Initial value = 0\n\t- Step size is not printed if it is -1 with the sample-average is used\n\n");
+	for(int i = 0; i<num_model; i++) {
+		struct GeneralParameterBandit parameter = bandit[i].parameter;
+		printf("Model %d : \n", i+1);
+		printf("Method name : %s\n", bandit[i].info.method_name);
+		printf("File name : %s\n", bandit[i].info.file_name);
+		if(parameter.Epsilon != 0) printf("Epsilon : %lg\n", parameter.Epsilon);
+		if(parameter.StepSize != -1) printf("Step size : %lg\n", parameter.StepSize);
+		if(parameter.InitialValue != 0) printf("Initial Value : %lg\n\n", parameter.InitialValue);
+
+		printf("\n");
 	}
 }
-
-inline void Print_EpsilonGreedy(struct EpsilonGreedyBandit *e_greedy ,int num) {
-	for(int i = 0; i<num; i++) {
-		printf("Epsilon Greedy %d : \n", i+1);
-		printf("Method name : %s\n", e_greedy[i].info.method_name);
-		printf("File name : %s\n", e_greedy[i].info.file_name);
-		printf("Epsilon : %lg\n\n", e_greedy[i].parameter.epsilon);
-	}
-}
-
-inline void Print_Nonstationary(struct NonStationaryBandit *nonstationary, int num) {
-	for(int i = 0; i<num; i++) {
-		printf("Nonstationary %d : \n", i+1);
-		printf("Method name : %s\n", nonstationary[i].info.method_name);
-		printf("File name : %s\n", nonstationary[i].info.file_name);
-		printf("Epsilon : %lg\n", nonstationary[i].parameter.epsilon);
-		printf("Step size : %lg\n\n", nonstationary[i].parameter.StepSize);
-	}
-}
-
-inline void Print_Optimistic(struct OptimisticBandit *optimistic, int num) {
-	for(int i = 0; i<num; i++) {
-		printf("Nonstationary %d : \n", i+1);
-		printf("Method name : %s\n", optimistic[i].info.method_name);
-		printf("File name : %s\n", optimistic[i].info.file_name);
-		printf("Step size : %lg\n\n", optimistic[i].parameter.InitialValue);
-	}
-}
-
-void Print_Bandits(struct Bandits *bandits, struct Configuration *config) {
-	Print_Greedy(bandits->greedy, config->num_greedy);
-	Print_EpsilonGreedy(bandits->e_greedy, config->num_egreedy);
-	Print_Nonstationary(bandits->nonstationary, config->num_NS);
-	Print_Optimistic(bandits->optimistic, config->num_optimistic);
-}
-
 
 //Generate actual value : 
 void GenerateActualValue() {
@@ -295,12 +256,8 @@ inline void DestroyInfo(struct BanditInfo_General *info) {
 								free(ptr); \
 								ptr = NULL;
 
-
-void DestroyBandit(struct Bandits *bandit) {
-	DESTROY(num_greedy, bandit->greedy);
-	DESTROY(num_egreedy, bandit->e_greedy);
-	DESTROY(num_NS, bandit->nonstationary);
-	DESTROY(num_optimistic, bandit->optimistic);
+void DestroyGeneralBandit(struct GeneralBandit* bandit) {
+	DESTROY(num_model, bandit);
 }
 
 void DestroyGlobal() {

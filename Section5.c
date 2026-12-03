@@ -7,6 +7,28 @@
 #include "Libraries/Learning.h"
 #include "Libraries/Setup.h"
 
+//Defining global variables in Setup.h
+const int total_time_step = 10000;
+const int total_num_action = 10; 
+const int total_num_bandit_simulation = 2000;
+const int output_run = 100;
+
+const int num_model = 2;
+struct GeneralParameterBandit GeneralParameter[] = {
+	{.Epsilon = 0, .InitialValue = 0, .StepSize = -1},
+	{.Epsilon = 0.1, .InitialValue = 0, .StepSize = 0.1}
+};
+
+
+
+
+
+
+
+
+
+
+
 #if defined _WIN32
 	#include<windows.h>
 	#include<stdint.h>
@@ -14,19 +36,6 @@
 #elif defined __linux__
 	#define OS_NAME "Linux"
 #endif
-
-//Defining global variables in Setup.h
-const int total_time_step = 10000;
-const int total_num_action = 10; 
-const int total_num_bandit_simulation = 2000;
-const int output_run = 100;
-
-const int num_greedy = 1; 
-const int num_egreedy = 0; 
-const int num_NS = 1; 
-const int num_optimistic = 0; 
-const int num_model = num_greedy + num_egreedy + num_NS + num_optimistic;
-
 
 //Defining global variables in Bandit.h
 int cur_time = 0; 
@@ -37,29 +46,25 @@ int optimal_action_index = -1;
 int max_number_method = -1;
 double* actual_Value = NULL;	//True value 
 
-void RunSimulation(struct Bandits*, int);
-void Emptying_NumAction_Value(struct Bandits*);
-void SaveHistories(struct Bandits*);
+void RunSimulation(struct GeneralBandit*, int);
+void Emptying_NumAction_Value(struct GeneralBandit*);
+void SaveHistories(struct GeneralBandit*);
 
 int main(void) {
 	//Creating the configurations
-	struct Configuration config = (struct Configuration) {
-		.num_greedy = num_greedy, 
-		.num_egreedy = num_egreedy, .param_egreedy = NULL,
-		.num_NS = num_NS, 
-		.param_NS = (struct ParameterNonstationary[]) {
-			{.epsilon = 0.1, .StepSize = 0.1}
-		},
-		.num_optimistic = num_optimistic, .param_optimistic = NULL
+	// -1 in step size indicates the sentinel for sample average
+	struct ConfigurationNew config = (struct ConfigurationNew) {
+		.num_model = num_model, 
+		.parameters = GeneralParameter
 	};
 	char C_file[] = __FILE__; C_file[strlen(C_file) - 2] = '\0';
 	
-	
-	struct Bandits bandits = GenerateBandits(config, C_file); //Creating the agents
-	Print_Bandits(&bandits, &config);
+	struct GeneralBandit* bandits = GenerateGeneralBandit(&config, C_file);
+	Print_GeneralBandits(bandits);
 	AllocateGlobal(num_model); //Allocating global variables
 
 	srand((unsigned) time(NULL));
+	
 	//Starting simulation :
 
 	//Begin time measurement : 
@@ -73,7 +78,7 @@ int main(void) {
 		clock_gettime(CLOCK_MONOTONIC, &begin);
 	#endif 
 
-	for(int i = 0; i<total_num_bandit_simulation; i++) RunSimulation(&bandits, i);
+	for(int i = 0; i<total_num_bandit_simulation ; i++) RunSimulation(bandits, i);
 	
 	for(int i = 0; i<total_time_step; i++) {
 		for(int mdl = 0; mdl < num_model; mdl++) {
@@ -95,85 +100,55 @@ int main(void) {
 	printf("Simulation time = %.9lg s\n\n", elapsed_time/1e9);
 
 	//Saving history :
-	SaveHistories(&bandits);
+	SaveHistories(bandits);
 
 	//Destroy :
-	DestroyBandit(&bandits);
+	DestroyGeneralBandit(bandits);
 	DestroyGlobal();
 }
 
-void SaveHistories(struct Bandits* bandits) {
-	int index = 0; //model index
-	//1. Greedy : 
-	for(int i = 0; i<num_greedy; i++) SaveHistory( bandits->greedy[i].info.file_name, index++);
-
-	//2. Epsilon greedy : 
-	for(int i = 0; i<num_egreedy; i++) SaveHistory(bandits->e_greedy[i].info.file_name, index++);
-
-	//3. Nonstationary : 
-	for(int i = 0; i<num_NS; i++) SaveHistory(bandits->nonstationary[i].info.file_name, index++);
-
-	//4. Optimistic IV : 
-	for(int i = 0; i<num_optimistic; i++) SaveHistory(bandits->optimistic[i].info.file_name, index++);
+void SaveHistories(struct GeneralBandit* bandit) {
+	for(int i = 0; i<num_model; i++) SaveHistory(bandit[i].info.file_name, i);
 }
 
-
-#define MAIN_SIM_AGENT(ptr,epsilon,step_size) int action_index = ptr->Action(ptr->info.value, epsilon); \
-summary_optimal_action[i][model_index] += (action_index == optimal_action_index);\
-reward = Reward(action_index, actual_Value); \
-summary_avg_reward[i][model_index] += reward; \
-ptr->Value(&ptr->info, action_index, reward, step_size);\
-if(i == 0) CurrentReward[i][model_index] = reward;\
-else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
-
-
-void RunSimulation(struct Bandits *bandits, int run) {
+void RunSimulation(struct GeneralBandit *bandit, int run) {
 	GenerateActualValue();
 	
+
 	double CurrentReward[total_time_step][num_model] = {};
 	double reward = 0; 
 
 	for(int i = 0; i<total_time_step; i++) {
-		int model_index = 0; 
+		for(int mdl = 0; mdl < num_model; mdl++) {
+			struct GeneralParameterBandit parameter = bandit[mdl].parameter;
 
-		//1. Greedy : 
-		for(int mdl = 0; mdl < num_greedy; mdl++) {
-			struct GreedyBandit *greedy = &bandits->greedy[mdl];
-			MAIN_SIM_AGENT(greedy, 0, 1.0/(greedy->info.num_action[action_index]+1));
-			model_index++;
-		}
+			//1. Action selection
+			int action_index = bandit[mdl].Action(bandit[mdl].info.value, parameter.Epsilon);
+			summary_optimal_action[i][mdl] += (action_index == optimal_action_index);
 
-		//2. Epsilon greedy : 
-		for(int mdl = 0; mdl < num_egreedy; mdl++) {
-			struct EpsilonGreedyBandit *e_greedy = &bandits->e_greedy[mdl];
-			MAIN_SIM_AGENT(e_greedy, e_greedy->parameter.epsilon, 1.0/(e_greedy->info.num_action[action_index]+1));
-			model_index++;
-		}
+			//2, Reward : 
+			reward = Reward(action_index, actual_Value);
+			summary_avg_reward[i][mdl] += reward;
 
-		//3. Nonstationary : 
-		for(int mdl = 0; mdl < num_NS; mdl++) {
-			struct NonStationaryBandit *NS = &bandits->nonstationary[mdl];
-			MAIN_SIM_AGENT(NS, NS->parameter.epsilon, NS->parameter.StepSize);
-			model_index++;
-		}
+			//3. Update value function : 
+			if(parameter.StepSize == -1) bandit[mdl].Value(&bandit[mdl].info, action_index, reward, 1/(bandit[mdl].info.num_action[action_index] + 1));
+			else bandit[mdl].Value(&bandit[mdl].info, action_index, reward, parameter.StepSize);
+			
+			if(i == 0) CurrentReward[i][mdl] = reward;
+			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;
 
-		//4. Optimistic IV : 
-		for(int mdl = 0; mdl < num_optimistic; mdl++) {
-			struct OptimisticBandit *optimistic = &bandits->optimistic[mdl];
-			MAIN_SIM_AGENT(optimistic, 0, 1.0/(optimistic->info.num_action[action_index]+1));
-			model_index++;
-		}
+			//Updating True value :
+			for(int i = 0; i<total_num_action; i++) actual_Value[i] += Normal_RNG(0, 0.01);
+			
+			//Choosing the optimal action index : 
+			optimal_action_index = 0; 
+			double optimal_action_value = actual_Value[0];
 
-		for(int j = 0; j < total_num_action; j++) actual_Value[j] += Normal_RNG(0.0, 0.01);
-		
-		//Redetermining optimal : 
-		optimal_action_index = 0; 
-		double optimal_action_value = actual_Value[0];
-
-		for(int j = 1; j<total_num_action; j++) {
-			if( actual_Value[j] > optimal_action_value) {
-				optimal_action_value = actual_Value[j];
-				optimal_action_index = j;
+			for(int i = 1; i<total_num_action; i++) {
+				if(actual_Value[i] > optimal_action_value) {
+					optimal_action_index = i; 
+					optimal_action_value = actual_Value[i];
+				}
 			}
 		}
 	}
@@ -193,31 +168,12 @@ void RunSimulation(struct Bandits *bandits, int run) {
 	}
 
 	//Emptying for future use : 
-	Emptying_NumAction_Value(bandits);
+	Emptying_NumAction_Value(bandit);
 }
 
-void Emptying_NumAction_Value(struct Bandits* bandits) {
-	for(int i = 0; i<num_greedy; i++) {
-		struct GreedyBandit *greedy = &bandits->greedy[i];
-		memset(greedy->info.num_action, 0, sizeof(*greedy->info.num_action) * total_num_action);
-		memset(greedy->info.value, 0, sizeof(*greedy->info.value) * total_num_action);
-	}
-
-	for(int i = 0; i<num_egreedy; i++) {
-		struct EpsilonGreedyBandit *e_greedy = &bandits->e_greedy[i];
-		memset(e_greedy->info.num_action, 0, sizeof(*e_greedy->info.num_action) * total_num_action);
-		memset(e_greedy->info.value, 0, sizeof(*e_greedy->info.value) * total_num_action);
-	}
-
-	for(int i = 0; i<num_NS; i++) {
-		struct NonStationaryBandit *nonstationary = &bandits->nonstationary[i];
-		memset(nonstationary->info.num_action, 0, sizeof(*nonstationary->info.num_action) * total_num_action);
-		memset(nonstationary->info.value, 0, sizeof(*nonstationary->info.value) * total_num_action);
-	}
-
-	for(int i = 0; i<num_optimistic; i++) {
-		struct OptimisticBandit *optimistic = &bandits->optimistic[i];
-		memset(optimistic->info.num_action, 0, sizeof(*optimistic->info.num_action) * total_num_action);
-		for(int j = 0; j < total_num_action; j++) optimistic->info.value[j] = optimistic->parameter.InitialValue;
+void Emptying_NumAction_Value(struct GeneralBandit* bandit) {
+	for(int i = 0; i<num_model; i++) {
+		memset(bandit[i].info.num_action, 0, sizeof(*bandit[i].info.num_action) * total_num_action);
+		memset(bandit[i].info.value, 0, sizeof(*bandit[i].info.value) * total_num_action);
 	}
 }
