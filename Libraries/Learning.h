@@ -41,6 +41,6 @@
 
 	//Free unused memories : 
 	void DestroyInfo(struct BanditInfo_General*);
-	void DestroyBandit(struct Bandits*, struct Configuration*);
+	void DestroyBandit(struct Bandits*);
 	void DestroyGlobal();
 #endif

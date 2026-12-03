@@ -101,7 +101,7 @@ int main(void) {
 	SaveHistories(&bandits);
 
 	//Destroy :
-	DestroyBandit(&bandits, &config);
+	DestroyBandit(&bandits);
 	DestroyGlobal();
 }
 
@@ -120,6 +120,15 @@ void SaveHistories(struct Bandits* bandits) {
 	for(int i = 0; i<num_optimistic; i++) SaveHistory(bandits->optimistic[i].info.file_name, index++);
 }
 
+
+#define MAIN_SIM_AGENT(ptr,epsilon,step_size) int action_index = ptr->Action(ptr->info.value, epsilon); \
+summary_optimal_action[i][model_index] += (action_index == optimal_action_index);\
+reward = Reward(action_index, actual_Value); \
+summary_avg_reward[i][model_index] += reward; \
+ptr->Value(&ptr->info, action_index, reward, step_size);\
+if(i == 0) CurrentReward[i][model_index] = reward;\
+else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
+
 void RunSimulation(struct Bandits *bandits, int run) {
 	GenerateActualValue();
 	
@@ -133,82 +142,28 @@ void RunSimulation(struct Bandits *bandits, int run) {
 		//1. Greedy : 
 		for(int mdl = 0; mdl < num_greedy; mdl++) {
 			struct GreedyBandit *greedy = &bandits->greedy[mdl];
-			//1. Determine action index
-			int action_index = greedy->Action(greedy->info.value, 0);
-			summary_optimal_action[i][model_index] += (action_index == optimal_action_index);
-
-			//2. Reward : 
-			reward = Reward(action_index, actual_Value);
-			summary_avg_reward[i][model_index] += reward;
-
-			//3. Update value function : 
-			greedy->Value(&greedy->info, action_index, reward, 1.0/(greedy->info.num_action[action_index]+1));
-
-			if(i == 0) CurrentReward[i][model_index] = reward;
-			else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
-
+			MAIN_SIM_AGENT(greedy, 0, 1.0/(greedy->info.num_action[action_index]+1));
 			model_index++;
-
-			// printf("Greedy %d time step %d : action_index = %d, reward = %lg, value = %lg\n", mdl, i, action_index, reward, greedy.info.value[action_index]);
 		}
 
 		//2. Epsilon greedy : 
 		for(int mdl = 0; mdl < num_egreedy; mdl++) {
 			struct EpsilonGreedyBandit *e_greedy = &bandits->e_greedy[mdl];
-			//1. Determine action index
-			int action_index = e_greedy->Action(e_greedy->info.value, e_greedy->parameter.epsilon);
-			summary_optimal_action[i][model_index] += (action_index == optimal_action_index);
-
-			//2. Reward : 
-			reward = Reward(action_index, actual_Value);
-			summary_avg_reward[i][model_index] += reward;
-
-			//3. Update value function : 
-			e_greedy->Value(&e_greedy->info, action_index, reward, 1.0/(e_greedy->info.num_action[action_index]+1));
-
-			if(i == 0) CurrentReward[i][model_index] = reward;
-			else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
-
+			MAIN_SIM_AGENT(e_greedy, e_greedy->parameter.epsilon, 1.0/(e_greedy->info.num_action[action_index]+1));
 			model_index++;
 		}
 
 		//3. Nonstationary : 
 		for(int mdl = 0; mdl < num_NS; mdl++) {
 			struct NonStationaryBandit *NS = &bandits->nonstationary[mdl];
-			//1. Determine action index
-			int action_index = NS->Action(NS->info.value, NS->parameter.epsilon);
-			summary_optimal_action[i][model_index] += (action_index == optimal_action_index);
-
-			//2. Reward : 
-			reward = Reward(action_index, actual_Value);
-			summary_avg_reward[i][model_index] += reward;
-
-			//3. Update value function : 
-			NS->Value(&NS->info, action_index, reward, NS->parameter.StepSize);
-
-			if(i == 0) CurrentReward[i][model_index] = reward;
-			else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
-
+			MAIN_SIM_AGENT(NS, NS->parameter.epsilon, NS->parameter.StepSize);
 			model_index++;
 		}
 
 		//4. Optimistic IV : 
 		for(int mdl = 0; mdl < num_optimistic; mdl++) {
 			struct OptimisticBandit *optimistic = &bandits->optimistic[mdl];
-			//1. Determine action index
-			int action_index = optimistic->Action(optimistic->info.value, 0);
-			summary_optimal_action[i][model_index] += (action_index == optimal_action_index);
-
-			//2. Reward : 
-			reward = Reward(action_index, actual_Value);
-			summary_avg_reward[i][model_index] += reward;
-
-			//3. Update value function : 
-			optimistic->Value(&optimistic->info, action_index, reward, 1.0/(optimistic->info.num_action[action_index]+1));
-
-			if(i == 0) CurrentReward[i][model_index] = reward;
-			else CurrentReward[i][model_index] = CurrentReward[i - 1][model_index] + reward;
-
+			MAIN_SIM_AGENT(optimistic, 0, 1.0/(optimistic->info.num_action[action_index]+1));
 			model_index++;
 		}
 	}
