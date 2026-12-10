@@ -21,6 +21,7 @@
 		double Epsilon; 
 		double StepSize;
 		double InitialValue;
+		double ExploitationDegree; 	//For UCB
 	};
 
 	//General purpose bandit : 

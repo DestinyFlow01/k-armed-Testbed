@@ -10,6 +10,7 @@
 #include "Setup.h"
 
 static const double PI = 3.14159265;
+static const double inv_RANDMAX = 1 / ((double) RAND_MAX + 1);
 
 //Generate a number of agents given their amounts
 #ifdef DEBUG
@@ -52,19 +53,21 @@ struct GeneralBandit* GenerateGeneralBandit(struct ConfigurationNew* config, cha
 		struct BanditInfo_General info;
 		
 		if(parameter.StepSize != -1 && parameter.InitialValue != 0) {
-			info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_a_%lg_IV_%lg", 
-					i+1, parameter.Epsilon, parameter.StepSize, parameter.InitialValue);
+			info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg_IV_%lg", 
+					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize, parameter.InitialValue);
 		}
 		else if (parameter.StepSize != -1 && parameter.InitialValue == 0) {
-			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_a_%lg", 
-					i+1, parameter.Epsilon, parameter.StepSize);
+			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg_a_%lg", 
+					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
 		}
 		else if (parameter.StepSize == -1 && parameter.InitialValue == 0) {
-			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg", 
-					i+1, parameter.Epsilon);
+			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg", 
+					i+1, parameter.Epsilon, parameter.ExploitationDegree);
 		}
-		else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_a_%lg", 
-					i+1, parameter.Epsilon, parameter.StepSize);
+		else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg", 
+					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
+
+		
 
 		bandit[i] = (struct GeneralBandit) {
 			.info = info, 
@@ -94,9 +97,6 @@ void AllocateGlobal(int num_model) {
 		MALLOC_ELEMENT_GLOBAL(summary_cum_reward[i]);
 		MALLOC_ELEMENT_GLOBAL(summary_optimal_action[i]);
 	}
-	// memset(summary_avg_reward, 0, total_time_step*num_model);
-	// memset(summary_cum_reward, 0, total_time_step*num_model);
-	// memset(summary_optimal_action, 0, total_time_step*num_model);
 
 	actual_Value = malloc(sizeof(*actual_Value) * total_num_action);
 	#ifdef DEBUG
@@ -138,8 +138,8 @@ void GenerateActualValue() {
 //Box-Muller transformation : 
 inline double StdNormal_RNG() {
 	//Uniform distribution : 
-	double U1 = rand() / ((double) RAND_MAX + 1);
-	double U2 = rand() / ((double) RAND_MAX + 1);
+	double U1 = rand() * inv_RANDMAX;
+	double U2 = rand() * inv_RANDMAX;
 
 	//Transformation : 
 	double Z = sqrt( fabs(-2 * log(U1 + 1e-8))) * sin(2*PI*U2);
@@ -180,7 +180,7 @@ int ActionSelection_EpsilonGreedy(double* value, double epsilon) {
 	#endif
 
 	//Taking a random number : 
-	double prob = rand() / ((double) RAND_MAX + 1);
+	double prob = rand() * inv_RANDMAX ;
 
 	//Exploration : 
 	if(prob < epsilon) return rand() % total_num_action; //Taking random action selection

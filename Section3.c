@@ -1,6 +1,7 @@
 #include<stdio.h>
 #include<stdlib.h>
 #include<time.h>
+#include<math.h>
 #include<string.h>
 
 #include "Libraries/Bandit.h"
@@ -120,10 +121,17 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 	double reward = 0; 
 
 	for(int i = 0; i<total_time_step; i++) {
+		double sqrt_lnt = sqrt(log(i+1));
 		for(int mdl = 0; mdl < num_model; mdl++) {
 			struct GeneralParameterBandit parameter = bandit[mdl].parameter;
 
 			//1. Action selection
+			double value[total_num_action]; memcpy(value, bandit[mdl].info.value, total_num_action * sizeof(double));
+			for(int idx = 0; idx < total_num_action; idx++) {
+				if(bandit[mdl].info.num_action[idx] == 0) value[idx] = INFINITY;
+				else value[idx] += parameter.ExploitationDegree * sqrt_lnt / sqrt(bandit[mdl].info.num_action[idx]);
+			}
+
 			int action_index = bandit[mdl].Action(bandit[mdl].info.value, parameter.Epsilon);
 			summary_optimal_action[i][mdl] += (action_index == optimal_action_index);
 
