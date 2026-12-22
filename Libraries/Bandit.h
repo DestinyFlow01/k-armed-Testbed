@@ -37,8 +37,6 @@
 	struct GeneralBandit{
 		struct BanditInfo_General info;
 		struct GeneralParameterBandit parameter;
-		int (*Action) (double*, double);
-		void (*Value) (struct BanditInfo_General*, int, double, double, bool);
 	};
 
 

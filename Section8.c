@@ -126,43 +126,18 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 			struct BanditInfo_General* info = &agent->info;
 
 			//1. Action selection
-			double value[total_num_action]; memcpy(value, info->value, total_num_action * sizeof(double));
-			int action_index;
-			if(parameter->enable_gradient) {
-				CalculateProbabilities(info);
-				action_index = agent->Action(info->probabilities, 0);
-			} 
-			else {
-				if (parameter->ExploitationDegree > 0) {
-					for (int idx = 0; idx < total_num_action; idx++) {
-						if (info->num_action[idx] == 0) value[idx] = INFINITY;
-						else value[idx] += parameter->ExploitationDegree * sqrt_lnt / sqrt(info->num_action[idx]);
-					}
-				}
-				action_index = agent->Action(value, parameter->Epsilon);
-			} 
+			int action_index = ActionSelection(agent, sqrt_lnt);
 			summary_optimal_action[i][mdl] += (action_index == optimal_action_index);
 
 			//2, Reward : 
 			reward = Reward(action_index, actual_Value);
-			// printf("Reward = %lg, actual_Value = %lg\n", reward, actual_Value[action_index]);
 			summary_avg_reward[i][mdl] += reward;
 
 			//3. Update value function : 
-			if(!parameter->enable_gradient) {
-				if(parameter->StepSize == -1) agent->Value(info, action_index, reward, 1/(info->num_action[action_index] + 1), false);
-				else agent->Value(info, action_index, reward, parameter->StepSize, false);
-			}
-			else {
-				agent->Value(info, action_index, reward, parameter->StepSize, true);
+			UpdateValueFunction(agent, action_index, reward);
 
-				//Updating average reward : 
-				if(parameter->enable_benchmark) info->average_reward += 1.0/(i+1) * (reward - info->average_reward);
-				else info->average_reward = 0;
+			if(parameter->enable_gradient && parameter->enable_benchmark) info->average_reward += 1.0/(i+1) * (reward - info->average_reward);
 
-				// printf("Model %d : Average reward = %lg, reward = %lg\n", mdl, info->average_reward, reward);
-			} 
-			
 			if(i == 0) CurrentReward[i][mdl] = reward;
 			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;
 

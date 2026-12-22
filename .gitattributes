@@ -1,0 +1,2 @@
+# Hide all Jupyter notebooks from the language bar in GitHub
+*.ipynb linguist-documentation

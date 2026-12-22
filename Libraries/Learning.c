@@ -69,13 +69,7 @@ struct GeneralBandit* GenerateGeneralBandit(struct ConfigurationNew* config, cha
 			else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg", 
 						i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
 		}
-		
-		if(parameter.enable_gradient) bandit[i] = (struct GeneralBandit) {.info = info, .Action = ActionSelection_GradientBandit, .Value = UpdateValueFunction_NonStationary, .parameter = parameter};
-
-		else bandit[i] = (struct GeneralBandit) {.info = info, .Action = ActionSelection_EpsilonGreedy, .Value = UpdateValueFunction_NonStationary, .parameter = parameter};
-		
-
-		
+		bandit[i] = (struct GeneralBandit) {.info = info, .parameter = parameter};
 	}
 	return bandit;
 }
@@ -133,11 +127,6 @@ void GenerateActualValue(double mean, double std) {
 			optimal_action_index = i;
 		}
 	}
-
-	// for(int i = 0; i<total_num_action; i++) {
-	// 	printf("Index = %d, action value = %lg\n", i, actual_Value[i]);
-	// }
-	// printf("Optimal action index = %d, optimal action value = %lg\n", optimal_action_index, optimal_action_value);
 }
 
 //Reward function : 
@@ -177,7 +166,43 @@ inline void MallocCheck(void* var) {
 }
 
 //Action selection
-int ActionSelection_EpsilonGreedy(double* value, double epsilon) {
+int ActionSelection(struct GeneralBandit* bandit, double sqrt_lnt) {
+	if(bandit->parameter.enable_gradient) {
+		//Calculating probabilities
+		CalculateProbabilities(&bandit->info);
+
+		//Proceed to action selection
+		double* probabilities = bandit->info.probabilities;
+
+		double threshold_probabilities[total_num_action + 1];
+		threshold_probabilities[0] = 0; threshold_probabilities[1] = probabilities[0];
+		for(int i = 1; i<total_num_action; i++) threshold_probabilities[i+1] = threshold_probabilities[i] + probabilities[i];
+		
+		//Taking random number from 0 to 1 : 
+		double random_number = rand() * inv_RANDMAX;
+		for(int i = 0; i<total_num_action; i++) {
+			double num_left = threshold_probabilities[i], num_right = threshold_probabilities[i+1];
+
+			if(random_number >= num_left && random_number < num_right) return i;
+		}
+		return total_num_action - 1;
+	}
+	
+	//Nongradient bandit
+	struct BanditInfo_General* info = &bandit->info;
+	struct GeneralParameterBandit* parameter = &bandit->parameter;
+
+	//Preprocessing
+	double value[total_num_action]; memcpy(value, info->value, total_num_action * sizeof(double));
+	if (parameter->ExploitationDegree > 0) {
+		for (int idx = 0; idx < total_num_action; idx++) {
+			if (info->num_action[idx] == 0) value[idx] = INFINITY;
+			else value[idx] += parameter->ExploitationDegree * sqrt_lnt / sqrt(info->num_action[idx]);
+		}
+	}
+
+	//Proceed to the action selection
+	double epsilon = parameter->Epsilon;
 	#ifdef DEBUG
 		if(epsilon < 0 || epsilon > 1) {
 			fprintf(stderr, "Epsilon (The probability for exploring) must be between 0 and 1. Terminating...\n");
@@ -212,22 +237,6 @@ int ActionSelection_EpsilonGreedy(double* value, double epsilon) {
 	else return index_highest_val[0];	
 }
 
-
-int ActionSelection_GradientBandit(double* probabilities, double dummy) {
-	double threshold_probabilities[total_num_action + 1];
-	threshold_probabilities[0] = 0; threshold_probabilities[1] = probabilities[0];
-	for(int i = 1; i<total_num_action; i++) threshold_probabilities[i+1] = threshold_probabilities[i] + probabilities[i];
-	
-	//Taking random number from 0 to 1 : 
-	double random_number = rand() * inv_RANDMAX;
-	for(int i = 0; i<total_num_action; i++) {
-		double num_left = threshold_probabilities[i], num_right = threshold_probabilities[i+1];
-
-		if(random_number >= num_left && random_number < num_right) return i;
-	}
-	return total_num_action - 1;
-}
-
 //Calculating probabilities : 
 void CalculateProbabilities(struct BanditInfo_General* info) {
 	double* numerical_preferences = info->value;
@@ -251,29 +260,36 @@ void CalculateProbabilities(struct BanditInfo_General* info) {
 }
 
 //Updating value function :
-//Default value being false 
-void UpdateValueFunction_NonStationary(struct BanditInfo_General* bandit, int action_index, double next_reward, double step_size, bool activate_gradient) {
+void UpdateValueFunction(struct GeneralBandit* bandit, int action_index, double next_reward) {
 	#ifdef DEBUG
 		ActionIndexCheck(action_index);
 	#endif
 
-	if(!activate_gradient) {
-		bandit->num_action[action_index]++;
-		bandit->total_reward += next_reward;
+	struct BanditInfo_General* info = &bandit->info;
+	struct GeneralParameterBandit* parameter = &bandit->parameter;
+
+	if(!parameter->enable_gradient) {
+		double step_size = parameter->StepSize;
+
+		info->num_action[action_index]++;
+		info->total_reward += next_reward;
 		
-		double old_value = bandit->value[action_index];
-		bandit->value[action_index] += (next_reward - old_value) * step_size;	
+		double old_value = info->value[action_index];
+		if(step_size != -1) info->value[action_index] += (next_reward - old_value) * step_size;
+		
+		else info->value[action_index] += (next_reward - old_value) / info->num_action[action_index];
+
 		return;		
 	}
 
-	double term = step_size * (next_reward - bandit->average_reward);
+	double term = parameter->StepSize * (next_reward - info->average_reward);
 
-	for(int i = 0; i < action_index; i++) bandit->value[i] -= term * bandit->probabilities[i];
-	bandit->value[action_index] += term * (1-bandit->probabilities[action_index]);
-	for(int i = action_index + 1; i < total_num_action; i++) bandit->value[i] -= term * bandit->probabilities[i];
+	for(int i = 0; i < action_index; i++) info->value[i] -= term * info->probabilities[i];
+	info->value[action_index] += term * (1-info->probabilities[action_index]);
+	for(int i = action_index + 1; i < total_num_action; i++) info->value[i] -= term * info->probabilities[i];
 
 	//Updating total reward, average reward will be updated in the main loop
-	bandit->total_reward += next_reward;
+	info->total_reward += next_reward; 
 }
 
 //Outputting file : 

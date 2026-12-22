@@ -24,14 +24,13 @@
 	void MallocCheck(void*);
 
 	//Action selection : 
-	int ActionSelection_EpsilonGreedy(double*, double); // greedy and e-greedy, value, epsilon
-	int ActionSelection_GradientBandit(double*, double); // for gradient bandit, probabilities, nope. The second parameter is not to be used.
+	int ActionSelection(struct GeneralBandit*, double); 	//the whole bandit
 
 	//Calculating probabilities : 
 	void CalculateProbabilities(struct BanditInfo_General*); //just pass the whole info
 
 	//Updating value function : 
-	void UpdateValueFunction_NonStationary(struct BanditInfo_General*, int, double, double, bool); //info, action_index, next_reward, step_size, using_gradient_bandit
+	void UpdateValueFunction(struct GeneralBandit*, int, double); //the whole bandit, action_index, next_reward
 
 	//Outputting file : 
 	//Time, average reward, cumulative reward, optimal action

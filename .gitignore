@@ -6,9 +6,16 @@
 
 # Allow only .c and .h files
 !*.[ch]
+
+# Allow gitignore and gitattributes
 !.gitignore
+!.gitattributes
+
+# Allow readme markdown
 !README.md
-!visualization.ipynb
+
+# Allow makefile
+!makefile
 
 # Ignore only Github folder and test C file
 Github/
