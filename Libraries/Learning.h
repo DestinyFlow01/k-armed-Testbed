@@ -12,7 +12,7 @@
 	void Print_GeneralBandits(struct GeneralBandit*);
 
 	//Generate actual value : 
-	void GenerateActualValue();
+	void GenerateActualValue(double, double);
 
 	//Reward function : 
 	double StdNormal_RNG();
@@ -23,11 +23,15 @@
 	void ActionIndexCheck(int);
 	void MallocCheck(void*);
 
-	//Action selection : greedy and e-greedy
-	int ActionSelection_EpsilonGreedy(double*, double);
+	//Action selection : 
+	int ActionSelection_EpsilonGreedy(double*, double); // greedy and e-greedy, value, epsilon
+	int ActionSelection_GradientBandit(double*, double); // for gradient bandit, probabilities, nope. The second parameter is not to be used.
+
+	//Calculating probabilities : 
+	void CalculateProbabilities(struct BanditInfo_General*); //just pass the whole info
 
 	//Updating value function : 
-	void UpdateValueFunction_NonStationary(struct BanditInfo_General*, int, double, double);
+	void UpdateValueFunction_NonStationary(struct BanditInfo_General*, int, double, double, bool); //info, action_index, next_reward, step_size, using_gradient_bandit
 
 	//Outputting file : 
 	//Time, average reward, cumulative reward, optimal action

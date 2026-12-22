@@ -38,6 +38,8 @@ static struct BanditInfo_General CreateInfo(const char* C_filename, int total_nu
 	ALLOCATE_AGENT(total_num_action, info.num_action, double);
 	ALLOCATE_AGENT(total_num_action, info.value, double);
 	for(int i = 0; i<total_num_action; i++) info.value[i] = initial_value;
+	ALLOCATE_AGENT(total_num_action, info.probabilities, double);
+	info.average_reward = 0;
 
 	return info;
 }
@@ -52,29 +54,28 @@ struct GeneralBandit* GenerateGeneralBandit(struct ConfigurationNew* config, cha
 		struct GeneralParameterBandit parameter = config->parameters[i];
 		struct BanditInfo_General info;
 		
-		if(parameter.StepSize != -1 && parameter.InitialValue != 0) {
-			info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg_IV_%lg", 
-					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize, parameter.InitialValue);
-		}
-		else if (parameter.StepSize != -1 && parameter.InitialValue == 0) {
-			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg_a_%lg", 
-					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
-		}
-		else if (parameter.StepSize == -1 && parameter.InitialValue == 0) {
-			info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg", 
-					i+1, parameter.Epsilon, parameter.ExploitationDegree);
-		}
-		else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg", 
-					i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
+		if(parameter.enable_gradient) {
+			if(parameter.enable_benchmark) info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_Gradient_EnableBenchmark_a_%lg", i+1, parameter.StepSize);
 
+			else info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_Gradient_NotEnableBenchmark_a_%lg", i+1, parameter.StepSize);
+		}
+		else {
+			if(parameter.StepSize != -1 && parameter.InitialValue != 0) info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg_IV_%lg", i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize, parameter.InitialValue);
+		
+			else if (parameter.StepSize != -1 && parameter.InitialValue == 0) info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg_a_%lg", i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
+
+			else if (parameter.StepSize == -1 && parameter.InitialValue == 0) info = CreateInfo(C_filename, total_num_action, 0, "Model_%d_e_%lg_c_%lg", i+1, parameter.Epsilon, parameter.ExploitationDegree);
+			
+			else info = CreateInfo(C_filename, total_num_action, parameter.InitialValue, "Model_%d_e_%lg_c_%lg_a_%lg", 
+						i+1, parameter.Epsilon, parameter.ExploitationDegree, parameter.StepSize);
+		}
+		
+		if(parameter.enable_gradient) bandit[i] = (struct GeneralBandit) {.info = info, .Action = ActionSelection_GradientBandit, .Value = UpdateValueFunction_NonStationary, .parameter = parameter};
+
+		else bandit[i] = (struct GeneralBandit) {.info = info, .Action = ActionSelection_EpsilonGreedy, .Value = UpdateValueFunction_NonStationary, .parameter = parameter};
 		
 
-		bandit[i] = (struct GeneralBandit) {
-			.info = info, 
-			.Action = ActionSelection_EpsilonGreedy,
-			.Value = UpdateValueFunction_NonStationary,
-			.parameter = parameter
-		};
+		
 	}
 	return bandit;
 }
@@ -121,17 +122,22 @@ void Print_GeneralBandits(struct GeneralBandit* bandit) {
 }
 
 //Generate actual value : 
-void GenerateActualValue() {
+void GenerateActualValue(double mean, double std) {
 	optimal_action_index = 0; 
-	double optimal_action_value = StdNormal_RNG();
+	double optimal_action_value = Normal_RNG(mean, std);
 	actual_Value[0] = optimal_action_value;
 
 	for(int i = 1; i<total_num_action; i++) {
-		if( (actual_Value[i] = StdNormal_RNG()) > optimal_action_value) {
+		if( (actual_Value[i] = Normal_RNG(mean, std)) > optimal_action_value) {
 			optimal_action_value = actual_Value[i];
 			optimal_action_index = i;
 		}
 	}
+
+	// for(int i = 0; i<total_num_action; i++) {
+	// 	printf("Index = %d, action value = %lg\n", i, actual_Value[i]);
+	// }
+	// printf("Optimal action index = %d, optimal action value = %lg\n", optimal_action_index, optimal_action_value);
 }
 
 //Reward function : 
@@ -206,17 +212,68 @@ int ActionSelection_EpsilonGreedy(double* value, double epsilon) {
 	else return index_highest_val[0];	
 }
 
-//Updating value function : 
-void UpdateValueFunction_NonStationary(struct BanditInfo_General* bandit, int action_index, double next_reward, double step_size) {
+
+int ActionSelection_GradientBandit(double* probabilities, double dummy) {
+	double threshold_probabilities[total_num_action + 1];
+	threshold_probabilities[0] = 0; threshold_probabilities[1] = probabilities[0];
+	for(int i = 1; i<total_num_action; i++) threshold_probabilities[i+1] = threshold_probabilities[i] + probabilities[i];
+	
+	//Taking random number from 0 to 1 : 
+	double random_number = rand() * inv_RANDMAX;
+	for(int i = 0; i<total_num_action; i++) {
+		double num_left = threshold_probabilities[i], num_right = threshold_probabilities[i+1];
+
+		if(random_number >= num_left && random_number < num_right) return i;
+	}
+	return total_num_action - 1;
+}
+
+//Calculating probabilities : 
+void CalculateProbabilities(struct BanditInfo_General* info) {
+	double* numerical_preferences = info->value;
+	
+	//Determining maximum value of numerical preferences
+	double max_preferences = *numerical_preferences;
+
+	for(int i = 1; i < total_num_action; i++) {
+		if(max_preferences < numerical_preferences[i]) max_preferences = numerical_preferences[i];
+	}
+
+	//Calculating probabilities : 
+	double exp_preferences[total_num_action], sum_exp = 0;
+	for(int i = 0; i<total_num_action; i++) {
+		double exp_val = exp(numerical_preferences[i] - max_preferences);
+		exp_preferences[i] = exp_val;
+		sum_exp += exp_val;
+	}
+
+	for(int i = 0; i<total_num_action; i++) info->probabilities[i] = exp_preferences[i] / sum_exp;
+}
+
+//Updating value function :
+//Default value being false 
+void UpdateValueFunction_NonStationary(struct BanditInfo_General* bandit, int action_index, double next_reward, double step_size, bool activate_gradient) {
 	#ifdef DEBUG
 		ActionIndexCheck(action_index);
 	#endif
 
-	bandit->num_action[action_index]++;
+	if(!activate_gradient) {
+		bandit->num_action[action_index]++;
+		bandit->total_reward += next_reward;
+		
+		double old_value = bandit->value[action_index];
+		bandit->value[action_index] += (next_reward - old_value) * step_size;	
+		return;		
+	}
+
+	double term = step_size * (next_reward - bandit->average_reward);
+
+	for(int i = 0; i < action_index; i++) bandit->value[i] -= term * bandit->probabilities[i];
+	bandit->value[action_index] += term * (1-bandit->probabilities[action_index]);
+	for(int i = action_index + 1; i < total_num_action; i++) bandit->value[i] -= term * bandit->probabilities[i];
+
+	//Updating total reward, average reward will be updated in the main loop
 	bandit->total_reward += next_reward;
-	
-	double old_value = bandit->value[action_index];
-	bandit->value[action_index] += (next_reward - old_value) * step_size;
 }
 
 //Outputting file : 
@@ -250,6 +307,7 @@ void SaveHistory(char* filename, int method_idx) {
 inline void DestroyInfo(struct BanditInfo_General *info) {
 	free(info->num_action);
 	free(info->value);
+	free(info->probabilities);
 }
 
 #define DESTROY(num, ptr) for(int i = 0; i<num; i++) DestroyInfo(&ptr[i].info); \
