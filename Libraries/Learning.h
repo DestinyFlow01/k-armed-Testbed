@@ -40,4 +40,7 @@
 	void DestroyInfo(struct BanditInfo_General*);
 	void DestroyGeneralBandit(struct GeneralBandit*);
 	void DestroyGlobal();
+
+	//Emptying bandits info
+	void Emptying_NumAction_Value(struct GeneralBandit* bandit, int);
 #endif

@@ -345,3 +345,13 @@ void DestroyGlobal() {
 	free(summary_optimal_action); summary_optimal_action = NULL;
 	free(actual_Value); actual_Value = NULL;
 }
+
+void Emptying_NumAction_Value(struct GeneralBandit* bandit, int num_model) {
+	for(int i = 0; i<num_model; i++) {
+		struct GeneralBandit* agent = bandit + i;
+		memset(agent->info.num_action, 0, sizeof(*agent->info.num_action) * total_num_action);
+		for(int j = 0; j < total_num_action; j++) agent->info.value[j] = agent->parameter.InitialValue;
+		agent->info.average_reward = 0;
+		agent->info.total_reward = 0; 
+	}
+}

@@ -6,7 +6,6 @@
 
 #include "Libraries/Bandit.h"
 #include "Libraries/Learning.h"
-#include "Libraries/Setup.h"
 
 //Defining global variables in Setup.h
 const int total_time_step = 1000;
@@ -14,13 +13,12 @@ const int total_num_action = 10;
 const int total_num_bandit_simulation = 2000;
 const int output_run = 100;
 
-const int num_model = 3;
 struct GeneralParameterBandit GeneralParameter[] = {
 	{.Epsilon = 0, .InitialValue = 0, .StepSize = -1},
 	{.Epsilon = 0.01, .InitialValue = 0, .StepSize = -1},
 	{.Epsilon = 0.1, .InitialValue = 0, .StepSize = -1}
 };
-
+const int num_model = sizeof(GeneralParameter)/sizeof(GeneralParameter[0]);
 
 
 
@@ -40,7 +38,6 @@ struct GeneralParameterBandit GeneralParameter[] = {
 #endif
 
 //Defining global variables in Bandit.h
-int cur_time = 0; 
 double **summary_avg_reward = NULL; //Size = num_timestep x num_model 
 double **summary_cum_reward = NULL; //Size = num_timestep x num_model
 double **summary_optimal_action = NULL; //Size = num_timestep x num_model
@@ -49,8 +46,6 @@ int max_number_method = -1;
 double* actual_Value = NULL;	//True value 
 
 void RunSimulation(struct GeneralBandit*, int);
-void Emptying_NumAction_Value(struct GeneralBandit*);
-void SaveHistories(struct GeneralBandit*);
 
 int main(void) {
 	//Creating the configurations
@@ -102,15 +97,11 @@ int main(void) {
 	printf("Simulation time = %.9lg s\n\n", elapsed_time/1e9);
 
 	//Saving history :
-	SaveHistories(bandits);
+	for(int i = 0; i<num_model; i++) SaveHistory(bandits[i].info.file_name, i);
 
 	//Destroy :
 	DestroyGeneralBandit(bandits);
 	DestroyGlobal();
-}
-
-void SaveHistories(struct GeneralBandit* bandit) {
-	for(int i = 0; i<num_model; i++) SaveHistory(bandit[i].info.file_name, i);
 }
 
 void RunSimulation(struct GeneralBandit *bandit, int run) {
@@ -121,6 +112,7 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 
 	for(int i = 0; i<total_time_step; i++) {
 		double sqrt_lnt = sqrt(log(i+1));
+		double inv_ip1 = 1.0/(i+1);
 		for(int mdl = 0; mdl < num_model; mdl++) {
 			struct GeneralBandit* agent = &bandit[mdl];
 			struct GeneralParameterBandit* parameter = &agent->parameter;
@@ -133,11 +125,10 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 			//2, Reward : 
 			reward = Reward(action_index, actual_Value);
 			summary_avg_reward[i][mdl] += reward;
+			if(parameter->enable_gradient && parameter->enable_benchmark) info->average_reward += inv_ip1 * (reward - info->average_reward);
 
 			//3. Update value function : 
 			UpdateValueFunction(agent, action_index, reward);
-
-			if(parameter->enable_gradient && parameter->enable_benchmark) info->average_reward += 1.0/(i+1) * (reward - info->average_reward);
 			
 			if(i == 0) CurrentReward[i][mdl] = reward;
 			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;
@@ -160,15 +151,5 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 	}
 
 	//Emptying for future use : 
-	Emptying_NumAction_Value(bandit);
-}
-
-void Emptying_NumAction_Value(struct GeneralBandit* bandit) {
-	for(int i = 0; i<num_model; i++) {
-		struct GeneralBandit* agent = bandit + i;
-		memset(agent->info.num_action, 0, sizeof(*agent->info.num_action) * total_num_action);
-		for(int j = 0; j < total_num_action; j++) agent->info.value[j] = agent->parameter.InitialValue;
-		agent->info.average_reward = 0;
-		agent->info.total_reward = 0; 
-	}
+	Emptying_NumAction_Value(bandit, num_model);
 }

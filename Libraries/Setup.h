@@ -2,9 +2,7 @@
 
 #ifndef SETUP_H
 	#define SETUP_H
-
-	#define DEBUG
-
+	
 	//Global variable reserved for user to tweak
 	extern const int total_time_step;
 	extern const int total_num_action; 

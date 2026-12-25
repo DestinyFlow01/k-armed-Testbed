@@ -17,6 +17,13 @@
 # Allow makefile
 !makefile
 
-# Ignore only Github folder and test C file
+# Allow figures folder and its content
+!figures/*.png
+
+# Ignore other folders and test C file
 Github/
+build/
+assembler/
 test.c
+Outputs/
+README/

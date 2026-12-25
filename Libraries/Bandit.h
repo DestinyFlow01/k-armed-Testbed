@@ -30,6 +30,7 @@
 		//For gradient bandit : 
 		bool enable_gradient;
 		bool enable_benchmark;
+		bool s;
 		//In gradient bandit, epsilon, initialvalue and UCB exploitation degree won't be used. We will only be using step size and whether we want to use benchmark or not as required in the task 
 	};
 

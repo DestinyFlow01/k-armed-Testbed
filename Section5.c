@@ -14,12 +14,11 @@ const int total_num_action = 10;
 const int total_num_bandit_simulation = 2000;
 const int output_run = 100;
 
-const int num_model = 2;
 struct GeneralParameterBandit GeneralParameter[] = {
-	{.Epsilon = 0, .InitialValue = 0, .StepSize = -1},
+	{.Epsilon = 0.1, .InitialValue = 0, .StepSize = -1},
 	{.Epsilon = 0.1, .InitialValue = 0, .StepSize = 0.1}
 };
-
+const int num_model = sizeof(GeneralParameter)/sizeof(GeneralParameter[0]);
 
 
 
@@ -39,7 +38,6 @@ struct GeneralParameterBandit GeneralParameter[] = {
 #endif
 
 //Defining global variables in Bandit.h
-int cur_time = 0; 
 double **summary_avg_reward = NULL; //Size = num_timestep x num_model 
 double **summary_cum_reward = NULL; //Size = num_timestep x num_model
 double **summary_optimal_action = NULL; //Size = num_timestep x num_model
@@ -48,8 +46,6 @@ int max_number_method = -1;
 double* actual_Value = NULL;	//True value 
 
 void RunSimulation(struct GeneralBandit*, int);
-void Emptying_NumAction_Value(struct GeneralBandit*);
-void SaveHistories(struct GeneralBandit*);
 
 int main(void) {
 	//Creating the configurations
@@ -101,91 +97,24 @@ int main(void) {
 	printf("Simulation time = %.9lg s\n\n", elapsed_time/1e9);
 
 	//Saving history :
-	SaveHistories(bandits);
+	for(int i = 0; i<num_model; i++) SaveHistory(bandits[i].info.file_name, i);
 
 	//Destroy :
 	DestroyGeneralBandit(bandits);
 	DestroyGlobal();
 }
 
-void SaveHistories(struct GeneralBandit* bandit) {
-	for(int i = 0; i<num_model; i++) SaveHistory(bandit[i].info.file_name, i);
-}
-
-// void RunSimulation(struct GeneralBandit *bandit, int run) {
-// 	GenerateActualValue();
-	
-
-// 	double CurrentReward[total_time_step][num_model] = {};
-// 	double reward = 0; 
-
-// 	for(int i = 0; i<total_time_step; i++) {
-// 		double sqrt_lnt = sqrt(log(i+1));
-// 		for(int mdl = 0; mdl < num_model; mdl++) {
-// 			struct GeneralParameterBandit parameter = bandit[mdl].parameter;
-
-// 			//1. Action selection
-// 			double value[total_num_action]; memcpy(value, bandit[mdl].info.value, total_num_action * sizeof(double));
-// 			for(int idx = 0; idx < total_num_action; idx++) {
-// 				if(bandit[mdl].info.num_action[idx] == 0) value[idx] = INFINITY;
-// 				else value[idx] += parameter.ExploitationDegree * sqrt_lnt / sqrt(bandit[mdl].info.num_action[idx]);
-// 			}
-// 			int action_index = bandit[mdl].Action(bandit[mdl].info.value, parameter.Epsilon);
-// 			summary_optimal_action[i][mdl] += (action_index == optimal_action_index);
-
-// 			//2, Reward : 
-// 			reward = Reward(action_index, actual_Value);
-// 			summary_avg_reward[i][mdl] += reward;
-
-// 			//3. Update value function : 
-// 			if(parameter.StepSize == -1) bandit[mdl].Value(&bandit[mdl].info, action_index, reward, 1/(bandit[mdl].info.num_action[action_index] + 1));
-// 			else bandit[mdl].Value(&bandit[mdl].info, action_index, reward, parameter.StepSize);
-			
-// 			if(i == 0) CurrentReward[i][mdl] = reward;
-// 			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;
-
-// 			//Updating True value :
-// 			for(int i = 0; i<total_num_action; i++) actual_Value[i] += Normal_RNG(0, 0.01);
-			
-// 			//Choosing the optimal action index : 
-// 			optimal_action_index = 0; 
-// 			double optimal_action_value = actual_Value[0];
-
-// 			for(int i = 1; i<total_num_action; i++) {
-// 				if(actual_Value[i] > optimal_action_value) {
-// 					optimal_action_index = i; 
-// 					optimal_action_value = actual_Value[i];
-// 				}
-// 			}
-// 		}
-// 	}
-
-// 	if(run % output_run == 0 || run == total_num_bandit_simulation-1) {
-// 		printf("Run %d : \n", run);
-// 		for(int i = 0; i < num_model; i++) printf("Model %d : reward = %lg\n", i, CurrentReward[total_time_step - 1][i]);
-// 		printf("\n");
-// 	}
-
-// 	//Proceeding to summary for cumulative reward : 
-// 	double n = (double) (run + 1);
-// 	for(int i = 0; i<total_time_step; i++) {
-// 		for(int mdl = 0; mdl<num_model; mdl++) {
-// 			summary_cum_reward[i][mdl] += (CurrentReward[i][mdl] - summary_cum_reward[i][mdl])/n;
-// 		}
-// 	}
-
-// 	//Emptying for future use : 
-// 	Emptying_NumAction_Value(bandit);
-// }
-
 void RunSimulation(struct GeneralBandit *bandit, int run) {
-	GenerateActualValue(0, 1);
+	// GenerateActualValue(0, 1);
+	memset(actual_Value, 0, sizeof(*actual_Value) * total_num_action);
+	optimal_action_index = 0; 
 
 	double CurrentReward[total_time_step][num_model] = {};
 	double reward = 0; 
 
 	for(int i = 0; i<total_time_step; i++) {
 		double sqrt_lnt = sqrt(log(i+1));
+		double inv_ip1 = 1.0/(i+1);
 		for(int mdl = 0; mdl < num_model; mdl++) {
 			struct GeneralBandit* agent = &bandit[mdl];
 			struct GeneralParameterBandit* parameter = &agent->parameter;
@@ -198,27 +127,26 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 			//2, Reward : 
 			reward = Reward(action_index, actual_Value);
 			summary_avg_reward[i][mdl] += reward;
+			if(parameter->enable_gradient && parameter->enable_benchmark) info->average_reward += inv_ip1 * (reward - info->average_reward);
 
 			//3. Update value function : 
 			UpdateValueFunction(agent, action_index, reward);
-
-			if(parameter->enable_gradient && parameter->enable_benchmark) info->average_reward += 1.0/(i+1) * (reward - info->average_reward);
 			
 			if(i == 0) CurrentReward[i][mdl] = reward;
-			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;
+			else CurrentReward[i][mdl] = CurrentReward[i-1][mdl] + reward;			
+		}
 
-			//Updating True value :
-			for(int i = 0; i<total_num_action; i++) actual_Value[i] += Normal_RNG(0, 0.01);
-			
-			//Choosing the optimal action index : 
-			optimal_action_index = 0; 
-			double optimal_action_value = actual_Value[0];
+		//Updating True value :
+		for(int j = 0; j<total_num_action; j++) actual_Value[j] += Normal_RNG(0, 0.01);
+		
+		//Choosing the optimal action index : 
+		optimal_action_index = 0; 
+		double optimal_action_value = actual_Value[0];
 
-			for(int i = 1; i<total_num_action; i++) {
-				if(actual_Value[i] > optimal_action_value) {
-					optimal_action_index = i; 
-					optimal_action_value = actual_Value[i];
-				}
+		for(int j = 1; j<total_num_action; j++) {
+			if(actual_Value[j] > optimal_action_value) {
+				optimal_action_index = j; 
+				optimal_action_value = actual_Value[j];
 			}
 		}
 	}
@@ -238,15 +166,5 @@ void RunSimulation(struct GeneralBandit *bandit, int run) {
 	}
 
 	//Emptying for future use : 
-	Emptying_NumAction_Value(bandit);
-}
-
-void Emptying_NumAction_Value(struct GeneralBandit* bandit) {
-	for(int i = 0; i<num_model; i++) {
-		struct GeneralBandit* agent = bandit + i;
-		memset(agent->info.num_action, 0, sizeof(*agent->info.num_action) * total_num_action);
-		for(int j = 0; j < total_num_action; j++) agent->info.value[j] = agent->parameter.InitialValue;
-		agent->info.average_reward = 0;
-		agent->info.total_reward = 0; 
-	}
+	Emptying_NumAction_Value(bandit, num_model);
 }
