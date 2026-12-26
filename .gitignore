@@ -17,6 +17,9 @@
 # Allow makefile
 !makefile
 
+# Allow LICENSE
+!LICENSE
+
 # Allow figures folder and its content
 !figures/*.png
 
