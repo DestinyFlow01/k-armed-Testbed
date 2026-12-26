@@ -275,18 +275,20 @@ The numerical result can be seen in these tables for which the maximum relative 
 | 3 | 1.010 | 1.019271 | 0.9189 |
 
 ## 7. Extension to Figure 2.6 (Exercise 2.11 is not completed)
-This is the last result to be presented. Exercise 2.11 asks for a Figure 2.6 style parameter study on the nonstationary testbed over 200000 time steps, including constant step-size $\epsilon$-greedy with $\alpha = 0.1$. The author's computer gives a segfault at 200000 time steps, but not at 1000. AddressSanitizer shows that the cause is a stack overflow in `RunSimulation`:
+This is the last result to be presented. Exercise 2.11 asks for a Figure 2.6 style parameter study on the nonstationary testbed over 200000 time steps, including constant step-size $\epsilon$-greedy with $\alpha = 0.1$. The author's computer gives a segfault at 200000 time steps, but not at 1000, for the whole 32 models. AddressSanitizer shows that the cause is a stack overflow in `RunSimulation`:
 
 ```text
-==24015==ERROR: AddressSanitizer: stack-overflow on address 0x7ffc3adc0608 (pc 0x5c3c019ea205 bp 0x7ffc3c567270 sp 0x7ffc3adc0610 T0)
-    #0 0x5c3c019ea205 in RunSimulation Exercise11.c:147
-    #1 0x5c3c019e975b in main Exercise11.c:115
-SUMMARY: AddressSanitizer: stack-overflow Exercise11.c:147 in RunSimulation
+==24376==ERROR: AddressSanitizer: stack-overflow on address 0x7fff01a4c0c8 (pc 0x61c4a920a205 bp 0x7fff032b6230 sp 0x7fff01a4c0d0 T0)
+    #0 0x61c4a920a205 in RunSimulation /mnt/d/Document/Itb/OTODIDAK/Reinforcement Learning/Chapter 2/Bandit Problem Project/Exercise11.c:148
+    #1 0x61c4a920975b in main /mnt/d/Document/Itb/OTODIDAK/Reinforcement Learning/Chapter 2/Bandit Problem Project/Exercise11.c:116
+    #2 0x75a543c35ca7  (/lib/x86_64-linux-gnu/libc.so.6+0x29ca7) (BuildId: c495b62edadd6c356265942ec1282d98058a7b41)
+    #3 0x75a543c35d64 in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x29d64) (BuildId: c495b62edadd6c356265942ec1282d98058a7b41)
+    #4 0x61c4a9209390 in _start (/mnt/d/Document/Itb/OTODIDAK/Reinforcement Learning/Chapter 2/Bandit Problem Project/Exercise11_debug.exe+0xf390) (BuildId: b49ae60d170a1aac5fb31e70761f96d5784271fc)
 ```
 
-The summary arrays are allocated on the heap, so they are not the cause. The distance between `bp` and `sp` is about 24.8 MB, well above the common default stack limit of 8 MB, which points to other variables that the author keeps on the stack. The author has decided not to move them to the heap, and not to run the 200000-step experiment, as the computation is too heavy for a laptop that is also running other things. The laptop may now breathe.
+The summary arrays are allocated on the heap, so they are not the cause. The distance between `bp` and `sp` is about 25.6 MB, well above the common default stack limit of 8 MB, which points to other variables that the author keeps on the stack. The author has decided not to move them to the heap, and not to run the 200000-step experiment, as the computation is too heavy for a laptop that is also running other things. The laptop may now breathe.
 
-What is presented here instead is constant step-size $\epsilon$-greedy added to the parameter study on the stationary testbed over 1000 steps. Constant step size outperforms sample averaging at $\epsilon = 1/128$, is about equal at $1/64$, and performs worse from $1/32$ upwards.
+What is presented here instead is constant step-size $\epsilon$-greedy added to the parameter study on the stationary testbed over 100000 steps. Constant step size outperforms sample averaging at $\epsilon = 1/128$, is about equal at $1/64$, and performs worse from $1/32$ upwards.
 
 The author still generates the entire average reward, cumulative reward and optimal action. It is quite messy, but the author will still present it here for those who want to look at it.
 <p align="center">
@@ -295,62 +297,64 @@ The author still generates the entire average reward, cumulative reward and opti
 
 The result with the addition of the constant step-size $\epsilon$-greedy with $\alpha = 0.1$ can be seen in the figure below
 <p align="center">
-  <img src="figures/Exercise11_Present.png">
+  <img src="figures/Exercise11_Present.png" width="48%">
+  <img src="figures/Exercise11_Present_2.png" width="48%">
 </p>
 
 The numerical result can be seen in these tables
 ### 1. ε-Greedy (Sample Averaging)
 
-| Parameter (ε) | Present |
-|---:|---:|
-| 1/128 | 1.169943 |
-| 1/64 | 1.239652 |
-| 1/32 | 1.304154 |
-| 1/16 | 1.326833 |
-| 1/8 | 1.277736 |
-| 1/4 | 1.115000 |
+| Parameter (ε) | Average Reward | Optimal Action (%) |
+|---:|---:|---:|
+| 1/128 | 1.143199 | 95.45 |
+| 1/64 | 1.224747 | 96.00 |
+| 1/32 | 1.292157 | 95.60 |
+| 1/16 | 1.311427 | 93.35 |
+| 1/8 | 1.262318 | 86.75 |
+| 1/4 | 1.103213 | 78.75 |
 
 ### 2. ε-Greedy (Constant Step Size α = 0.1)
 
-| Parameter (ε) | Present |
-|---:|---:|
-| 1/128 | 1.226678 |
-| 1/64 | 1.239613 |
-| 1/32 | 1.255041 |
-| 1/16 | 1.264390 |
-| 1/8 | 1.229399 |
-| 1/4 | 1.083268 |
+| Parameter (ε) | Average Reward | Optimal Action (%) |
+|---:|---:|---:|
+| 1/128 | 1.234218 | 89.15 |
+| 1/64 | 1.238461 | 87.95 |
+| 1/32 | 1.284120 | 85.90 |
+| 1/16 | 1.274663 | 83.10 |
+| 1/8 | 1.244532 | 76.95 |
+| 1/4 | 1.091726 | 65.45 |
 
 ### 3. Optimistic Initial Values
 
-| Parameter (Q₀) | Present |
-|---:|---:|
-| 0.25 | 1.321650 |
-| 0.50 | 1.396682 |
-| 1 | 1.451724 |
-| 2 | 1.409761 |
-| 4 | 1.324153 |
+| Parameter (Q₀) | Average Reward | Optimal Action (%) |
+|---:|---:|---:|
+| 0.25 | 1.320943 | 79.40 |
+| 0.50 | 1.396189 | 86.45 |
+| 1 | 1.444236 | 91.80 |
+| 2 | 1.403533 | 91.50 |
+| 4 | 1.317137 | 92.00 |
 
 ### 4. Upper Confidence Bound (UCB)
 
-| Parameter (c) | Present |
-|---:|---:|
-| 1/16 | 1.414777 |
-| 1/4 | 1.448896 |
-| 1/2 | 1.478382 |
-| 1 | 1.477793 |
-| 2 | 1.388595 |
-| 4 | 1.164596 |
+| Parameter (c) | Average Reward | Optimal Action (%) |
+|---:|---:|---:|
+| 1/16 | 1.417456 | 71.70 |
+| 1/8 | 1.424768 | 73.60 |
+| 1/4 | 1.447300 | 80.15 |
+| 1/2 | 1.476109 | 93.90 |
+| 1 | 1.477077 | 98.95 |
+| 2 | 1.387045 | 97.70 |
+| 4 | 1.162737 | 96.20 |
 
 ### 5. Gradient Bandit
 
-| Parameter (α) | Present |
-|---:|---:|
-| 1/32 | 1.091245 |
-| 1/16 | 1.279129 |
-| 1/8 | 1.372578 |
-| 1/4 | 1.400673 |
-| 1/2 | 1.371247 |
-| 1 | 1.278580 |
-| 2 | 1.122698 |
-| 3 | 1.013360 |
+| Parameter (α) | Average Reward | Optimal Action (%) |
+|---:|---:|---:|
+| 1/32 | 1.104834 | 95.05 |
+| 1/16 | 1.294558 | 93.40 |
+| 1/8 | 1.385789 | 89.35 |
+| 1/4 | 1.414857 | 84.80 |
+| 1/2 | 1.386315 | 79.50 |
+| 1 | 1.281200 | 67.65 |
+| 2 | 1.108339 | 53.60 |
+| 3 | 1.034032 | 46.60 |

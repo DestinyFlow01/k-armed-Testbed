@@ -8,10 +8,10 @@
 #include "Libraries/Learning.h"
 
 //Defining global variables in Setup.h
-const int total_time_step = 1000;
+const int total_time_step = 100000;
 const int total_num_action = 10; 
-const int total_num_bandit_simulation = 200000;
-const int output_run = 1000;
+const int total_num_bandit_simulation = 2000;
+const int output_run = 100;
 
 struct GeneralParameterBandit GeneralParameter[] = {
 	//Epsilon greedy sample average: 
@@ -30,22 +30,23 @@ struct GeneralParameterBandit GeneralParameter[] = {
 	{.Epsilon = 1./8, .StepSize = 0.1},
 	{.Epsilon = 1./4, .StepSize = 0.1},
 
-	//Greedy and Optimistic Initialization : 
+	// //Greedy and Optimistic Initialization : 
 	{.InitialValue = 1./4, .StepSize = 0.1},
 	{.InitialValue = 1./2, .StepSize = 0.1},
 	{.InitialValue = 1.0, .StepSize = 0.1},
 	{.InitialValue = 2.0, .StepSize = 0.1},
 	{.InitialValue = 4.0, .StepSize = 0.1},
 
-	//UCB : 
+	// //UCB : 
 	{.ExploitationDegree = 1./16, .StepSize = -1},
+	{.ExploitationDegree = 1./8, .StepSize = -1},
 	{.ExploitationDegree = 1./4, .StepSize = -1},
 	{.ExploitationDegree = 1./2, .StepSize = -1},
 	{.ExploitationDegree = 1., .StepSize = -1},
 	{.ExploitationDegree = 2., .StepSize = -1},
 	{.ExploitationDegree = 4., .StepSize = -1},
 
-	//Gradient bandit :
+	// //Gradient bandit :
 	{.enable_gradient = true, .enable_benchmark = true, .StepSize = 1./32}, 
 	{.enable_gradient = true, .enable_benchmark = true, .StepSize = 1./16},
 	{.enable_gradient = true, .enable_benchmark = true, .StepSize = 1./8},
